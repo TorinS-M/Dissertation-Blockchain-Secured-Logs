@@ -1,0 +1,62 @@
+services:
+
+  mongodb:
+    image: mongo:7.0
+    container_name: secure-mongoDB
+    ports:
+      - "27000:27017"
+    volumes:
+      - mongoDB-secure-volume:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: logsDB
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    container_name: python-connection-container
+    depends_on:
+      - mongodb
+    volumes:
+      - ./app:/app
+    env_file:
+      - .env
+    restart: unless-stopped
+
+#--------------------------------------------------------------------
+# Profiles for simulating the blockchain 
+#--------------------------------------------------------------------
+
+# hardhat is for testing, it spins up a node and requires less set up than Geth
+# however it does not implement a particular consensus algorithm and is a simulated
+# chain not an actual blockchain
+
+  hardhat:
+    image: node:18-slim
+    container_name: hardhat-test
+    profiles:
+      - "hardhat"
+    working_dir: /app
+    ports:
+      - "8545:8545"
+    volumes:
+      - ./contract:/app
+    restart: unless-stopped
+
+# geth is Go Ethereum and can be implemented with a native PoA consensus mechanism
+
+  geth:
+    image: ethereum/client-go:latest
+    container_name: geth-poa
+    profiles:
+      - geth
+    working_dir: /app
+    ports:
+      - "8545:8545"
+    volumes:
+    - geth-volume:/root/.ethereum
+    - ./genesis.json/genesis.json
+    restart: unless stopped
+
+volumes:
+  mongoDB-secure-volume:
+  geth-volume:
